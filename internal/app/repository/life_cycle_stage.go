@@ -32,29 +32,43 @@ func scanOneLifeCycleStage(query *gorm.DB) (ds.LifeCycleStageWithStats, error) {
 	return stage, nil
 }
 
-func (r *Repository) GetPublishedLifeCycleStages(engineerID uint, maxPricePerUnit *int) ([]ds.LifeCycleStageWithStats, error) {
+func (r *Repository) GetPublishedLifeCycleStages(engineerID uint, maxPricePerUnit *int, limit, offset int) ([]ds.LifeCycleStageWithStats, int64, error) {
 	query := r.publishedWithStats(engineerID)
+	count := r.db.Model(&ds.LifeCycleStage{}).Where("status = ?", ds.StatusPublished)
 	if maxPricePerUnit != nil {
 		query = query.Where("life_cycle_stages.price_per_unit <= ?", *maxPricePerUnit)
+		count = count.Where("price_per_unit <= ?", *maxPricePerUnit)
 	}
 
+	var total int64
+	if err := count.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
 	var lifeCycleStages []ds.LifeCycleStageWithStats
-	err := query.Order(lifeCycleStageOrder).Scan(&lifeCycleStages).Error
-	return lifeCycleStages, err
-}
-
-func (r *Repository) GetFirstFeedLifeCycleStage(engineerID uint) (ds.LifeCycleStageWithStats, error) {
-	return scanOneLifeCycleStage(r.publishedWithStats(engineerID).Order(lifeCycleStageOrder))
+	err := query.Order(lifeCycleStageOrder).Limit(limit).Offset(offset).Scan(&lifeCycleStages).Error
+	return lifeCycleStages, total, err
 }
 
 func (r *Repository) GetFeedLifeCycleStage(engineerID, id uint) (ds.LifeCycleStageWithStats, error) {
 	return scanOneLifeCycleStage(r.publishedWithStats(engineerID).Where("life_cycle_stages.id = ?", id))
 }
 
-func (r *Repository) GetNextFeedLifeCycleStage(engineerID, id uint) (ds.LifeCycleStageWithStats, error) {
-	return scanOneLifeCycleStage(r.publishedWithStats(engineerID).
-		Where("(life_cycle_stages.stage_position, life_cycle_stages.id) > (SELECT s.stage_position, s.id FROM life_cycle_stages s WHERE s.id = ?)", id).
-		Order(lifeCycleStageOrder))
+func (r *Repository) RandomPublishedStageIDs(previous []uint, limit int) ([]uint, error) {
+	query := r.db.Model(&ds.LifeCycleStage{}).Where("status = ?", ds.StatusPublished)
+	if len(previous) > 0 {
+		query = query.Where("id NOT IN ?", previous)
+	}
+	var ids []uint
+	if err := query.Order("random()").Limit(limit).Pluck("id", &ids).Error; err != nil {
+		return nil, err
+	}
+	if len(previous) > 0 && len(ids) < limit {
+		var remaining []uint
+		err := r.db.Model(&ds.LifeCycleStage{}).Where("status = ? AND id IN ?", ds.StatusPublished, previous).
+			Order("random()").Limit(limit-len(ids)).Pluck("id", &remaining).Error
+		return append(ids, remaining...), err
+	}
+	return ids, nil
 }
 
 func (r *Repository) GetDraftLifeCycleStage(engineerID uint) (ds.LifeCycleStage, error) {

@@ -29,6 +29,14 @@ func main() {
 	if err := db.FirstOrCreate(&defaultEngineer, ds.Engineer{ID: 1}).Error; err != nil {
 		log.Fatalf("не удалось создать инженера по умолчанию: %v", err)
 	}
+	if err := db.Exec(`CREATE INDEX IF NOT EXISTS idx_tco_published_stage_price
+		ON life_cycle_stages (price_per_unit) WHERE status = 'опубликован'`).Error; err != nil {
+		log.Fatalf("не удалось создать индекс цены этапов: %v", err)
+	}
+	if err := db.Exec(`CREATE INDEX IF NOT EXISTS idx_tco_published_stage_position
+		ON life_cycle_stages (stage_position, id) WHERE status = 'опубликован'`).Error; err != nil {
+		log.Fatalf("не удалось создать индекс порядка этапов: %v", err)
+	}
 
 	log.Println("Миграция выполнена успешно")
 }

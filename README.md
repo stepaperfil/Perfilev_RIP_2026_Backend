@@ -1,3 +1,42 @@
+# Дополнительное задание — индексы и пагинация этапов TCO
+
+Ветка `dz-indexes` рассчитана на фронтенд из [одноимённой ветки](https://github.com/stepaperfil/Pefilev_RIP_2026_Frontend/tree/dz-indexes). По умолчанию используется отдельная БД `tco_indexes`. Основная БД ЛР4 может продолжать работать на прежнем экземпляре сервиса.
+
+## Запуск допа в PowerShell
+
+С запущенным Docker Desktop поднимите хранилища и создайте отдельную БД один раз:
+
+```powershell
+docker compose up -d
+docker compose -f docker-compose.minio.yml up -d
+docker exec tco-postgres createdb -U tco tco_indexes
+$env:POSTGRES_DB = 'tco_indexes'
+go run ./cmd/migrate
+$OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+Get-Content scripts/seed-indexes.sql -Raw | docker exec -i tco-postgres psql -U tco -d tco_indexes
+$env:PORT = '8082'
+go run ./cmd/tcoApp
+```
+
+Скрипт добавляет 100 500 опубликованных этапов. При повторном запуске уже созданные этапы пропускаются. Если в базе есть исходные этапы TCO с файлами, часть их медиа используется для тестовых карточек. Для пустых ссылок фронтенд показывает фото и видео по умолчанию.
+
+## Что показать
+
+- `GET /api/life_cycle_stages?max_price_per_unit=60000&page=2&limit=24` возвращает до 24 этапов, текущую страницу, лимит и общее число опубликованных этапов, подходящих под фильтр. Максимальный лимит — 100.
+- `Get-Content scripts/compare-stage-index.sql -Raw | docker exec -i tco-postgres psql -U tco -d tco_indexes` выводит два плана одного запроса и два значения `Execution Time`. Скрипт временно убирает индекс цены в транзакции и восстанавливает его через `ROLLBACK`.
+- Откройте плитку, чтобы создать сессию ленты. В Chrome DevTools откройте **Application → Cookies** и найдите `tco_stage_feed`. Значение cookie подставьте в команду ниже. Redis хранит упорядоченный JSON-массив ID этапов. При открытии карточки Go читает актуальные сведения и лайки из PostgreSQL. После последней карточки формируется новый массив без повторов внутри набора.
+
+```powershell
+$session = 'значение cookie tco_stage_feed'
+$ids = docker exec tco-redis redis-cli -a password --no-auth-warning --raw GET "tco_service.indexes.stage_feed:$session" | ConvertFrom-Json
+$ids.Count
+$ids | Select-Object -First 10
+```
+
+Список сохраняется в одной браузерной сессии при входе и выходе. Срок жизни записи Redis и cookie — 24 часа с момента создания. В маленькой БД лента содержит столько уникальных опубликованных этапов, сколько доступно.
+
+## Сведения о базовой лабораторной
+
 # Л/р 4 — авторизация JWT, Redis и Swagger
 
 ⬅ [Общее описание проекта и список веток](../../tree/main)

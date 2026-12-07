@@ -32,6 +32,8 @@ definitions:
     properties:
       description:
         type: string
+      feed_position:
+        type: integer
       id:
         type: integer
       image_url:
@@ -63,6 +65,19 @@ definitions:
         type: integer
       title:
         type: string
+    type: object
+  serializer.LifeCycleStagePage:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/serializer.LifeCycleStageListItem'
+        type: array
+      limit:
+        type: integer
+      page:
+        type: integer
+      total:
+        type: integer
     type: object
   serializer.LikeLifeCycleStageRequest:
     properties:
@@ -207,15 +222,21 @@ paths:
         in: query
         name: max_price_per_unit
         type: integer
+      - description: Номер страницы (по умолчанию 1)
+        in: query
+        name: page
+        type: integer
+      - description: От 1 до 100 этапов на страницу (по умолчанию 24)
+        in: query
+        name: limit
+        type: integer
       produces:
       - application/json
       responses:
         "200":
           description: OK
           schema:
-            items:
-              $ref: '#/definitions/serializer.LifeCycleStageListItem'
-            type: array
+            $ref: '#/definitions/serializer.LifeCycleStagePage'
         "400":
           description: Bad Request
       summary: Список этапов жизненного цикла
@@ -372,8 +393,8 @@ paths:
       - life_cycle_stages
   /api/life_cycle_stages/feed:
     get:
-      description: Без id - первый этап ленты, с id - этот этап, с id и next=true
-        - следующий за ним. Доступно гостю.
+      description: Без id - первый этап ленты сессии, с id - этот этап, с id и next=true
+        - следующий этап из Redis. Доступно гостю.
       parameters:
       - description: ID этапа
         in: query

@@ -132,16 +132,25 @@ const docTemplate = `{
                         "description": "Максимальная цена за единицу",
                         "name": "max_price_per_unit",
                         "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Номер страницы (по умолчанию 1)",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "От 1 до 100 этапов на страницу (по умолчанию 24)",
+                        "name": "limit",
+                        "in": "query"
                     }
                 ],
                 "responses": {
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "type": "array",
-                            "items": {
-                                "$ref": "#/definitions/serializer.LifeCycleStageListItem"
-                            }
+                            "$ref": "#/definitions/serializer.LifeCycleStagePage"
                         }
                     },
                     "400": {
@@ -240,7 +249,7 @@ const docTemplate = `{
         },
         "/api/life_cycle_stages/feed": {
             "get": {
-                "description": "Без id - первый этап ленты, с id - этот этап, с id и next=true - следующий за ним. Доступно гостю.",
+                "description": "Без id - первый этап ленты сессии, с id - этот этап, с id и next=true - следующий этап из Redis. Доступно гостю.",
                 "produces": [
                     "application/json"
                 ],
@@ -475,6 +484,9 @@ const docTemplate = `{
                 "description": {
                     "type": "string"
                 },
+                "feed_position": {
+                    "type": "integer"
+                },
                 "id": {
                     "type": "integer"
                 },
@@ -521,6 +533,26 @@ const docTemplate = `{
                 },
                 "title": {
                     "type": "string"
+                }
+            }
+        },
+        "serializer.LifeCycleStagePage": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/serializer.LifeCycleStageListItem"
+                    }
+                },
+                "limit": {
+                    "type": "integer"
+                },
+                "page": {
+                    "type": "integer"
+                },
+                "total": {
+                    "type": "integer"
                 }
             }
         },

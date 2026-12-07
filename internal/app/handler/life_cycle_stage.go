@@ -11,7 +11,6 @@ import (
 	"github.com/sirupsen/logrus"
 	"gorm.io/gorm"
 
-	"tco-backend/internal/app/ds"
 	"tco-backend/internal/app/serializer"
 )
 
@@ -21,33 +20,48 @@ import (
 // @Tags         life_cycle_stages
 // @Produce      json
 // @Param        max_price_per_unit  query  int  false  "Максимальная цена за единицу"
-// @Success      200  {array}  serializer.LifeCycleStageListItem
+// @Param        page   query  int  false  "Номер страницы (по умолчанию 1)"
+// @Param        limit  query  int  false  "От 1 до 100 этапов на страницу (по умолчанию 24)"
+// @Success      200  {object}  serializer.LifeCycleStagePage
 // @Failure      400
 // @Router       /api/life_cycle_stages [get]
 func (h *Handler) GetLifeCycleStages(ctx *gin.Context) {
+	page, pageErr := strconv.Atoi(ctx.DefaultQuery("page", "1"))
+	limit, limitErr := strconv.Atoi(ctx.DefaultQuery("limit", "24"))
+	if pageErr != nil || limitErr != nil || page < 1 || limit < 1 || limit > 100 || page-1 > int(^uint(0)>>1)/limit {
+		h.errorHandler(ctx, http.StatusBadRequest, errors.New("недопустимые параметры page или limit"))
+		return
+	}
 	var maxPricePerUnit *int
 	if q := ctx.Query("max_price_per_unit"); q != "" {
 		v, err := strconv.Atoi(q)
-		if err != nil {
-			h.errorHandler(ctx, http.StatusBadRequest, err)
+		if err != nil || v < 0 {
+			h.errorHandler(ctx, http.StatusBadRequest, errors.New("недопустимая максимальная цена"))
 			return
 		}
 		maxPricePerUnit = &v
 	}
 
 	engineerID := currentEngineerID(ctx)
-	lifeCycleStages, err := h.Repository.GetPublishedLifeCycleStages(engineerID, maxPricePerUnit)
+	lifeCycleStages, total, err := h.Repository.GetPublishedLifeCycleStages(engineerID, maxPricePerUnit, limit, (page-1)*limit)
 	if err != nil {
 		h.errorHandler(ctx, http.StatusInternalServerError, err)
 		return
 	}
 
-	ctx.JSON(http.StatusOK, serializer.NewLifeCycleStageList(lifeCycleStages, engineerID))
+	ctx.Header("Cache-Control", "no-store")
+	if _, err := h.stageFeed(ctx, nil, 0); err != nil {
+		h.errorHandler(ctx, http.StatusServiceUnavailable, err)
+		return
+	}
+	ctx.JSON(http.StatusOK, serializer.LifeCycleStagePage{
+		Data: serializer.NewLifeCycleStageList(lifeCycleStages, engineerID), Total: total, Page: page, Limit: limit,
+	})
 }
 
 // GetLifeCycleStageFeed godoc
 // @Summary      Лента этапов
-// @Description  Без id - первый этап ленты, с id - этот этап, с id и next=true - следующий за ним. Доступно гостю.
+// @Description  Без id - первый этап ленты сессии, с id - этот этап, с id и next=true - следующий этап из Redis. Доступно гостю.
 // @Tags         life_cycle_stages
 // @Produce      json
 // @Param        id    query  int     false  "ID этапа"
@@ -57,31 +71,26 @@ func (h *Handler) GetLifeCycleStages(ctx *gin.Context) {
 // @Failure      404
 // @Router       /api/life_cycle_stages/feed [get]
 func (h *Handler) GetLifeCycleStageFeed(ctx *gin.Context) {
+	ctx.Header("Cache-Control", "no-store")
 	engineerID := currentEngineerID(ctx)
-
-	var lifeCycleStage ds.LifeCycleStageWithStats
-	var err error
-	if q := ctx.Query("id"); q == "" {
-		lifeCycleStage, err = h.Repository.GetFirstFeedLifeCycleStage(engineerID)
-	} else {
+	var id uint
+	if q := ctx.Query("id"); q != "" {
 		id64, parseErr := strconv.ParseUint(q, 10, 64)
-		if parseErr != nil {
-			h.errorHandler(ctx, http.StatusBadRequest, parseErr)
+		if parseErr != nil || id64 == 0 {
+			h.errorHandler(ctx, http.StatusBadRequest, errors.New("недопустимый ID этапа"))
 			return
 		}
-		id := uint(id64)
-		if ctx.Query("next") == "true" {
-			lifeCycleStage, err = h.Repository.GetNextFeedLifeCycleStage(engineerID, id)
-		} else {
-			lifeCycleStage, err = h.Repository.GetFeedLifeCycleStage(engineerID, id)
-		}
+		id = uint(id64)
 	}
+	lifeCycleStage, position, err := h.stageFromFeed(ctx, engineerID, id, ctx.Query("next") == "true")
 	if err != nil {
 		h.repositoryError(ctx, err)
 		return
 	}
 
-	ctx.JSON(http.StatusOK, serializer.NewLifeCycleStageFeedItem(lifeCycleStage))
+	item := serializer.NewLifeCycleStageFeedItem(lifeCycleStage)
+	item.FeedPosition = position
+	ctx.JSON(http.StatusOK, item)
 }
 
 // GetDraftLifeCycleStage godoc

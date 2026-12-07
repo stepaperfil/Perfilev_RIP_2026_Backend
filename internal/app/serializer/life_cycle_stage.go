@@ -14,6 +14,13 @@ type LifeCycleStageListItem struct {
 	IsMine       int    `json:"is_mine"`
 }
 
+type LifeCycleStagePage struct {
+	Data  []LifeCycleStageListItem `json:"data"`
+	Total int64                    `json:"total"`
+	Page  int                      `json:"page"`
+	Limit int                      `json:"limit"`
+}
+
 type LifeCycleStageFeedItem struct {
 	ID            uint   `json:"id"`
 	Title         string `json:"title"`
@@ -24,6 +31,7 @@ type LifeCycleStageFeedItem struct {
 	StagePosition *int   `json:"stage_position"`
 	LikesCount    int64  `json:"likes_count"`
 	IsLiked       int    `json:"is_liked"`
+	FeedPosition  int    `json:"feed_position,omitempty"`
 }
 
 type LifeCycleStage struct {
