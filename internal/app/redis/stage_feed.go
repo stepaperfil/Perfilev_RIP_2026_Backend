@@ -25,7 +25,7 @@ func (c *Client) StageFeed(ctx context.Context, session string, exhausted []uint
 				if err := json.Unmarshal(raw, &stages); err != nil {
 					return err
 				}
-				if len(exhausted) == 0 || !slices.Equal(stages, exhausted) {
+				if len(stages) > 0 && (len(exhausted) == 0 || !slices.Equal(stages, exhausted)) {
 					return nil
 				}
 			case !errors.Is(err, redis.Nil):
