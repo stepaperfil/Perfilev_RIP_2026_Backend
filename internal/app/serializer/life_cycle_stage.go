@@ -6,12 +6,13 @@ import (
 )
 
 type LifeCycleStageListItem struct {
-	ID           uint   `json:"id"`
-	Title        string `json:"title"`
-	ImageURL     string `json:"image_url"`
-	PricePerUnit *int   `json:"price_per_unit"`
-	LikesCount   int64  `json:"likes_count"`
-	IsMine       int    `json:"is_mine"`
+	ID            uint   `json:"id"`
+	DescriptionEN string `json:"description_en"`
+	Title         string `json:"title"`
+	ImageURL      string `json:"image_url"`
+	PricePerUnit  *int   `json:"price_per_unit"`
+	LikesCount    int64  `json:"likes_count"`
+	IsMine        int    `json:"is_mine"`
 }
 
 type LifeCycleStagePage struct {
@@ -23,6 +24,7 @@ type LifeCycleStagePage struct {
 
 type LifeCycleStageFeedItem struct {
 	ID            uint   `json:"id"`
+	DescriptionEN string `json:"description_en"`
 	Title         string `json:"title"`
 	Description   string `json:"description"`
 	ImageURL      string `json:"image_url"`
@@ -36,6 +38,7 @@ type LifeCycleStageFeedItem struct {
 
 type LifeCycleStage struct {
 	ID            uint   `json:"id"`
+	DescriptionEN string `json:"description_en"`
 	Title         string `json:"title"`
 	Description   string `json:"description"`
 	ImageURL      string `json:"image_url"`
@@ -50,6 +53,7 @@ type LikeLifeCycleStageRequest struct {
 }
 
 type PublishLifeCycleStageRequest struct {
+	DescriptionEN string `json:"description_en" binding:"required,min=50,max=100,printascii"`
 	Description   string `json:"description" binding:"required"`
 	PricePerUnit  *int   `json:"price_per_unit" binding:"required,min=0"`
 	StagePosition *int   `json:"stage_position" binding:"required,min=1"`
@@ -66,12 +70,13 @@ func NewLifeCycleStageList(stages []ds.LifeCycleStageWithStats, engineerID uint)
 	items := make([]LifeCycleStageListItem, 0, len(stages))
 	for _, s := range stages {
 		items = append(items, LifeCycleStageListItem{
-			ID:           s.ID,
-			Title:        s.Title,
-			ImageURL:     storage.ObjectURL(s.ImageKey),
-			PricePerUnit: s.PricePerUnit,
-			LikesCount:   s.LikesCount,
-			IsMine:       boolToInt(s.CreatorID == engineerID),
+			ID:            s.ID,
+			DescriptionEN: s.DescriptionEN,
+			Title:         s.Title,
+			ImageURL:      storage.ObjectURL(s.ImageKey),
+			PricePerUnit:  s.PricePerUnit,
+			LikesCount:    s.LikesCount,
+			IsMine:        boolToInt(s.CreatorID == engineerID),
 		})
 	}
 	return items
@@ -80,6 +85,7 @@ func NewLifeCycleStageList(stages []ds.LifeCycleStageWithStats, engineerID uint)
 func NewLifeCycleStageFeedItem(s ds.LifeCycleStageWithStats) LifeCycleStageFeedItem {
 	return LifeCycleStageFeedItem{
 		ID:            s.ID,
+		DescriptionEN: s.DescriptionEN,
 		Title:         s.Title,
 		Description:   s.Description,
 		ImageURL:      storage.ObjectURL(s.ImageKey),
@@ -94,6 +100,7 @@ func NewLifeCycleStageFeedItem(s ds.LifeCycleStageWithStats) LifeCycleStageFeedI
 func NewLifeCycleStage(s ds.LifeCycleStage) LifeCycleStage {
 	return LifeCycleStage{
 		ID:            s.ID,
+		DescriptionEN: s.DescriptionEN,
 		Title:         s.Title,
 		Description:   s.Description,
 		ImageURL:      storage.ObjectURL(s.ImageKey),

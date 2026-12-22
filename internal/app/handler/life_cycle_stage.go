@@ -20,6 +20,7 @@ import (
 // @Tags         life_cycle_stages
 // @Produce      json
 // @Param        max_price_per_unit  query  int  false  "Максимальная цена за единицу"
+// @Param        clip query bool false "Одна карточка на уникальное английское описание"
 // @Param        page   query  int  false  "Номер страницы (по умолчанию 1)"
 // @Param        limit  query  int  false  "От 1 до 100 этапов на страницу (по умолчанию 24)"
 // @Success      200  {object}  serializer.LifeCycleStagePage
@@ -43,6 +44,15 @@ func (h *Handler) GetLifeCycleStages(ctx *gin.Context) {
 	}
 
 	engineerID := currentEngineerID(ctx)
+	if ctx.Query("clip") == "true" {
+		stages, err := h.Repository.ClipCandidates(maxPricePerUnit)
+		if err != nil {
+			h.errorHandler(ctx, http.StatusInternalServerError, err)
+			return
+		}
+		ctx.JSON(http.StatusOK, serializer.LifeCycleStagePage{Data: serializer.NewLifeCycleStageList(stages, engineerID), Total: int64(len(stages)), Page: 1, Limit: len(stages)})
+		return
+	}
 	lifeCycleStages, total, err := h.Repository.GetPublishedLifeCycleStages(engineerID, maxPricePerUnit, limit, (page-1)*limit)
 	if err != nil {
 		h.errorHandler(ctx, http.StatusInternalServerError, err)
@@ -286,7 +296,7 @@ func (h *Handler) PublishLifeCycleStage(ctx *gin.Context) {
 		return
 	}
 
-	lifeCycleStage, err := h.Repository.PublishLifeCycleStage(currentEngineerID(ctx), id, req.Description, *req.PricePerUnit, *req.StagePosition)
+	lifeCycleStage, err := h.Repository.PublishLifeCycleStage(currentEngineerID(ctx), id, req.Description, req.DescriptionEN, *req.PricePerUnit, *req.StagePosition)
 	if err != nil {
 		h.repositoryError(ctx, err)
 		return

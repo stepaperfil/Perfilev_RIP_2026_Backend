@@ -44,6 +44,20 @@ func StartServer() {
 	h := handler.NewHandler(repo, redisClient, cfg)
 
 	r := gin.Default()
+	r.Use(func(c *gin.Context) {
+		switch origin := c.GetHeader("Origin"); origin {
+		case "http://tauri.localhost", "https://tauri.localhost", "tauri://localhost", "http://127.0.0.1:1420":
+			c.Header("Access-Control-Allow-Origin", origin)
+			c.Header("Vary", "Origin")
+			c.Header("Access-Control-Allow-Methods", "GET, OPTIONS")
+			if c.Request.Method == "OPTIONS" {
+				c.AbortWithStatus(204)
+				return
+			}
+		}
+		c.Header("Cache-Control", "no-store")
+		c.Next()
+	})
 
 	r.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
 

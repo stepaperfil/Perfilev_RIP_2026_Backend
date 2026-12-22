@@ -13,6 +13,7 @@ const (
 type LifeCycleStage struct {
 	ID            uint                 `gorm:"primaryKey"`
 	Title         string               `gorm:"column:title;type:varchar(150);not null"`
+	DescriptionEN string               `gorm:"column:description_en;type:varchar(100)"`
 	Description   string               `gorm:"column:description;type:text"`
 	Status        LifeCycleStageStatus `gorm:"column:status;type:varchar(20);not null"`
 	ImageKey      string               `gorm:"column:image_key;type:varchar(255);not null"`

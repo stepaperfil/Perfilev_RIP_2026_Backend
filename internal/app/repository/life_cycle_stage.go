@@ -109,11 +109,11 @@ func (r *Repository) SetLifeCycleStageLike(engineerID, id uint, like bool) error
 		Delete(&ds.LifeCycleStageLike{}).Error
 }
 
-func (r *Repository) PublishLifeCycleStage(engineerID, id uint, description string, pricePerUnit, stagePosition int) (ds.LifeCycleStage, error) {
+func (r *Repository) PublishLifeCycleStage(engineerID, id uint, description, descriptionEN string, pricePerUnit, stagePosition int) (ds.LifeCycleStage, error) {
 	res := r.db.Model(&ds.LifeCycleStage{}).
 		Where("id = ? AND creator_id = ? AND status = ?", id, engineerID, string(ds.StatusDraft)).
 		Updates(map[string]interface{}{
-			"description":    description,
+			"description": description, "description_en": descriptionEN,
 			"price_per_unit": pricePerUnit,
 			"stage_position": stagePosition,
 			"status":         string(ds.StatusPublished),
@@ -142,4 +142,15 @@ func (r *Repository) DeleteLifeCycleStage(engineerID, id uint) error {
 		return gorm.ErrRecordNotFound
 	}
 	return nil
+}
+
+// ClipCandidates filters before grouping, so a cheaper duplicate can still match.
+func (r *Repository) ClipCandidates(price *int) ([]ds.LifeCycleStageWithStats, error) {
+	ids := r.db.Model(&ds.LifeCycleStage{}).Select("MIN(id)").Where("status = ? AND char_length(description_en) BETWEEN 50 AND 100", ds.StatusPublished)
+	if price != nil {
+		ids = ids.Where("price_per_unit <= ?", *price)
+	}
+	var rows []ds.LifeCycleStageWithStats
+	err := r.publishedWithStats(0).Where("life_cycle_stages.id IN (?)", ids.Group("description_en")).Order(lifeCycleStageOrder).Scan(&rows).Error
+	return rows, err
 }

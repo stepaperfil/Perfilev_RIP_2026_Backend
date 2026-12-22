@@ -134,6 +134,12 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
+                        "type": "boolean",
+                        "description": "Одна карточка на уникальное английское описание",
+                        "name": "clip",
+                        "in": "query"
+                    },
+                    {
                         "type": "integer",
                         "description": "Номер страницы (по умолчанию 1)",
                         "name": "page",
@@ -458,6 +464,9 @@ const docTemplate = `{
                 "description": {
                     "type": "string"
                 },
+                "description_en": {
+                    "type": "string"
+                },
                 "id": {
                     "type": "integer"
                 },
@@ -482,6 +491,9 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "description": {
+                    "type": "string"
+                },
+                "description_en": {
                     "type": "string"
                 },
                 "feed_position": {
@@ -516,6 +528,9 @@ const docTemplate = `{
         "serializer.LifeCycleStageListItem": {
             "type": "object",
             "properties": {
+                "description_en": {
+                    "type": "string"
+                },
                 "id": {
                     "type": "integer"
                 },
@@ -604,12 +619,18 @@ const docTemplate = `{
             "type": "object",
             "required": [
                 "description",
+                "description_en",
                 "price_per_unit",
                 "stage_position"
             ],
             "properties": {
                 "description": {
                     "type": "string"
+                },
+                "description_en": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "minLength": 50
                 },
                 "price_per_unit": {
                     "type": "integer",
